@@ -1,0 +1,75 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": 1,
+   "properties": {
+    "name": "west",
+    "kind": "park"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       10.1,
+       45.1
+      ],
+      [
+       10.4,
+       45.1
+      ],
+      [
+       10.4,
+       45.9
+      ],
+      [
+       10.1,
+       45.9
+      ],
+      [
+       10.1,
+       45.1
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": 2,
+   "properties": {
+    "name": "east",
+    "kind": "lake"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       10.6,
+       45.1
+      ],
+      [
+       10.9,
+       45.1
+      ],
+      [
+       10.9,
+       45.9
+      ],
+      [
+       10.6,
+       45.9
+      ],
+      [
+       10.6,
+       45.1
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

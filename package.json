@@ -1,0 +1,57 @@
+{
+  "name": "dash_deckgl_map",
+  "version": "0.1.0",
+  "description": "A deck.gl map component for Plotly Dash with client-side raster rendering (deck.gl-raster) and low-traffic layer management.",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build:js": "webpack --mode production",
+    "build:js-dev": "webpack --mode development",
+    "build:backends": "dash-generate-components ./src/ts/components dash_deckgl_map -p package-info.json --ignore \"\\.test\\.\"",
+    "build": "npm run build:js && npm run build:backends",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests/unit_js",
+    "format": "prettier --write src tests/unit_js",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@deck.gl/core": "9.4.2",
+    "@deck.gl/geo-layers": "9.4.2",
+    "@deck.gl/layers": "9.4.2",
+    "@deck.gl/mesh-layers": "9.4.2",
+    "@deck.gl/react": "9.4.2",
+    "@developmentseed/deck.gl-geotiff": "0.10.0",
+    "@developmentseed/deck.gl-raster": "0.10.0",
+    "@luma.gl/core": "9.4.2",
+    "@luma.gl/engine": "9.4.2",
+    "@luma.gl/shadertools": "9.4.2",
+    "@luma.gl/webgl": "9.4.2"
+  },
+  "devDependencies": {
+    "@babel/core": "7.28.5",
+    "@babel/preset-env": "7.28.5",
+    "@babel/preset-react": "7.28.5",
+    "@babel/preset-typescript": "7.28.5",
+    "@eslint/js": "9.39.1",
+    "@types/react": "18.3.27",
+    "@types/react-dom": "18.3.7",
+    "babel-loader": "10.0.0",
+    "eslint": "9.39.1",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "7.0.1",
+    "prettier": "3.6.2",
+    "prop-types": "15.8.1",
+    "react": "18.3.1",
+    "react-docgen": "5.4.3",
+    "react-dom": "18.3.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.47.0",
+    "vitest": "3.2.7",
+    "webpack": "5.103.0",
+    "webpack-cli": "6.0.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

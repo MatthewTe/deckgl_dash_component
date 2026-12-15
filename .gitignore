@@ -1,0 +1,31 @@
+# Build output (rebuilt by `make build`; shipped in wheels, not in git)
+dash_deckgl_map/*.js
+dash_deckgl_map/*.js.map
+dash_deckgl_map/*.wasm
+dash_deckgl_map/*.LICENSE.txt
+dash_deckgl_map/DeckMap.py
+dash_deckgl_map/_imports_.py
+dash_deckgl_map/metadata.json
+dash_deckgl_map/package-info.json
+dist/
+build/
+
+# Dependencies / environments
+node_modules/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Test output
+tests/ui/screenshot-diffs/
+test-results/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

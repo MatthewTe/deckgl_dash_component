@@ -1,0 +1,93 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dash-deckgl-map"
+version = "0.1.0"
+description = "A deck.gl map component for Plotly Dash with client-side raster rendering and low-traffic layer management."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["dash>=3.0"]
+classifiers = [
+    "Framework :: Dash",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+
+[dependency-groups]
+dev = [
+    "pyyaml>=6",  # dash-generate-components
+    "pytest>=8",
+    "pytest-playwright>=0.7",
+    # Pinned: must match the Playwright Docker image used for screenshot
+    # baselines (Makefile PLAYWRIGHT_VERSION, .github/workflows/ci.yml).
+    "playwright==1.66.0",
+    "ruff>=0.8",
+    "pillow>=10",
+    "pixelmatch>=0.3",
+]
+# Only for regenerating committed fixtures (scripts/make_fixtures.py).
+fixtures = [
+    "numpy>=1.26",
+    "rasterio>=1.4",
+    "mapbox-vector-tile>=2.1",
+]
+
+[tool.uv]
+default-groups = ["dev", "fixtures"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["dash_deckgl_map"]
+# Built JS, the generated DeckMap.py etc. are gitignored, which hatch would
+# otherwise skip. They must be built (npm run build) before packaging.
+artifacts = [
+    "dash_deckgl_map/*.js",
+    "dash_deckgl_map/*.js.map",
+    "dash_deckgl_map/*.wasm",
+    "dash_deckgl_map/*.txt",
+    "dash_deckgl_map/DeckMap.py",
+    "dash_deckgl_map/_imports_.py",
+    "dash_deckgl_map/metadata.json",
+    "dash_deckgl_map/package-info.json",
+]
+
+[tool.hatch.build.targets.sdist]
+include = ["dash_deckgl_map", "LICENSE", "README.md", "CHANGELOG.md"]
+artifacts = [
+    "dash_deckgl_map/*.js",
+    "dash_deckgl_map/*.js.map",
+    "dash_deckgl_map/*.wasm",
+    "dash_deckgl_map/*.txt",
+    "dash_deckgl_map/DeckMap.py",
+    "dash_deckgl_map/_imports_.py",
+    "dash_deckgl_map/metadata.json",
+    "dash_deckgl_map/package-info.json",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    # pytest-playwright's base_url fixture; not ours.
+    "ignore:Session-scoped fixtures defined as instance methods:pytest.PytestRemovedIn10Warning",
+]
+markers = [
+    "screenshot: pixel comparison against committed baselines (Docker only)",
+]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["dash_deckgl_map/DeckMap.py", "dash_deckgl_map/_imports_.py"]
+
+[tool.ruff.format]
+# Doc snippets are hand-formatted for reading.
+exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
