@@ -78,15 +78,8 @@ while it initializes. `fitBounds` waits for deck.gl's `onLoad`, so the canvas si
 
 ## Adding a layer type
 
-1. `src/ts/layers/<type>.ts`: export a `LayerType`. Define `sourceKey`/`makeSource`
-   carefully, because they decide what reloads. Report status through `ctx.setStatus('ready')`
-   (or `readyOnBuild`) and tile failures through `ctx.tileError`.
-2. Register it in `src/ts/layers/registry.ts`.
-3. Add a builder to `dash_deckgl_map/builders.py`, export it in `__init__.py`, and add
-   unit tests in `tests/unit_py/test_builders.py`.
-4. Add fixtures (extend `scripts/make_fixtures.py`), a render/pick UI test, and a scene in
-   `tests/ui/test_screenshots.py`; run `make update-baselines`.
-5. Document it in `docs/LAYERS.md` and `CHANGELOG.md`.
+Follow the `new-layer-type` skill (`.claude/skills/new-layer-type/SKILL.md`). It covers the
+module contract, registry, Python builder, tests, docs and the deck.gl gotchas.
 
 ## Build gotchas (webpack)
 

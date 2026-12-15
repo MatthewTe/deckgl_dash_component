@@ -20,6 +20,7 @@ from pathlib import Path
 import mapbox_vector_tile
 import numpy as np
 import rasterio
+import rasterio.crs
 from PIL import Image
 from rasterio.transform import from_bounds
 
@@ -98,6 +99,74 @@ def rasters() -> None:
     east[2] = 255
     write_cog("mosaic_west.tif", west, bounds=(10.0, 45.0, 10.5, 46.0))
     write_cog("mosaic_east.tif", east, bounds=(10.5, 45.0, 11.0, 46.0))
+
+
+def mosaic_catalogs() -> None:
+    """A two-page STAC ItemCollection and a GDAL VRT over the mosaic COGs."""
+
+    def item(item_id, name, bbox, asset="visual"):
+        return {
+            "type": "Feature",
+            "stac_version": "1.0.0",
+            "id": item_id,
+            "bbox": list(bbox),
+            "geometry": {"type": "Polygon", "coordinates": box(*bbox)},
+            "properties": {"datetime": "2026-01-01T00:00:00Z"},
+            # Relative to the page, as static catalogs commonly are.
+            "assets": {asset: {"href": f"../cog/{name}", "type": "image/tiff"}},
+            "links": [],
+        }
+
+    stac = OUT / "stac"
+    stac.mkdir(parents=True, exist_ok=True)
+    page1 = {
+        "type": "FeatureCollection",
+        "features": [item("west", "mosaic_west.tif", (10.0, 45.0, 10.5, 46.0))],
+        "links": [{"rel": "next", "href": "page2.json", "type": "application/geo+json"}],
+    }
+    page2 = {
+        "type": "FeatureCollection",
+        "features": [
+            item("east", "mosaic_east.tif", (10.5, 45.0, 11.0, 46.0)),
+            # No "visual" asset: skipped by the layer.
+            item("other", "mosaic_west.tif", (10.0, 45.0, 10.5, 46.0), asset="thumbnail"),
+        ],
+        "links": [],
+    }
+    (stac / "page1.json").write_text(json.dumps(page1, indent=1) + "\n")
+    (stac / "page2.json").write_text(json.dumps(page2, indent=1) + "\n")
+
+    # VRT as gdalbuildvrt writes it: one 256x256 grid over BOUNDS, each file
+    # placed by its DstRect.
+    srs = rasterio.crs.CRS.from_epsg(4326).to_wkt()
+    w, s_, e, n = BOUNDS
+    gt = f"{w}, {(e - w) / SIZE}, 0, {n}, 0, {-(n - s_) / SIZE}"
+    half = SIZE // 2
+    bands = []
+    for b, interp in enumerate(("Red", "Green", "Blue"), start=1):
+        sources = "".join(
+            f"""
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">../cog/{name}</SourceFilename>
+      <SourceBand>{b}</SourceBand>
+      <SrcRect xOff="0" yOff="0" xSize="{half}" ySize="{SIZE}" />
+      <DstRect xOff="{x_off}" yOff="0" xSize="{half}" ySize="{SIZE}" />
+    </SimpleSource>"""
+            for name, x_off in (("mosaic_west.tif", 0), ("mosaic_east.tif", half))
+        )
+        bands.append(
+            f"""  <VRTRasterBand dataType="Byte" band="{b}">
+    <ColorInterp>{interp}</ColorInterp>{sources}
+  </VRTRasterBand>"""
+        )
+    vrt = f"""<VRTDataset rasterXSize="{SIZE}" rasterYSize="{SIZE}">
+  <SRS>{srs}</SRS>
+  <GeoTransform>{gt}</GeoTransform>
+{chr(10).join(bands)}
+</VRTDataset>
+"""
+    (OUT / "vrt").mkdir(parents=True, exist_ok=True)
+    (OUT / "vrt" / "mosaic.vrt").write_text(vrt)
 
 
 def box(w, s, e, n):
@@ -191,6 +260,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     rasters()
     vectors()
+    mosaic_catalogs()
     mvt_tiles()
     pngs()
     total = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())

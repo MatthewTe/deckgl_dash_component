@@ -21,7 +21,7 @@ export interface DeckMapDebugApi {
     sourceCreations: () => Record<string, number>;
     /** How many times the layer list was rebuilt (React memo runs). */
     buildCount: () => number;
-    /** True when deck.gl reports all layers (and their tiles) loaded. */
+    /** True when deck.gl reports all layers (and their tiles) loaded; layers in error are skipped. */
     allLoaded: () => boolean;
     /** Has the deck finished its first draw? */
     drawn: () => boolean;

@@ -435,7 +435,6 @@ const DeckMap = ({
             getDevice,
             setStatus: (state, message) => tracker.set(layerId, state, message),
             tileError: (err) => {
-                 
                 console.warn(`DeckMap: tile failed in layer "${layerId}"`, err);
                 tracker.tileError(layerId);
             },
@@ -487,7 +486,6 @@ const DeckMap = ({
             const spec = (layers as Record<string, BaseLayerSpec>)[layerId];
             if (entry.error) {
                 if (entry.rebuilt) {
-                     
                     console.error(`DeckMap: layer "${layerId}": ${entry.error}`);
                     tracker.reset(layerId, 'error', entry.error);
                 }
@@ -512,7 +510,6 @@ const DeckMap = ({
             delete sourceCreations.current[removedId];
         }
         return {deckLayers: out, attributions: attrib};
-         
     }, [layers, layerOrder, makeContext, tracker, rebuildTick]);
 
     const allLayers = useMemo(
@@ -526,7 +523,6 @@ const DeckMap = ({
         (error: Error, layer?: Layer | null) => {
             const root = rootLayer(layer);
             const layerId = root ? root.id : null;
-             
             console.error(`DeckMap: layer "${layerId}" failed:`, error);
             if (layerId && layerId !== BASEMAP_LAYER_ID) {
                 tracker.set(
@@ -637,7 +633,12 @@ const DeckMap = ({
                     Boolean(deck && (deck as unknown as {isInitialized: boolean}).isInitialized) &&
                     (deck as unknown as {layerManager: {getLayers: () => Layer[]}}).layerManager
                         .getLayers()
-                        .every((l) => l.isLoaded)
+                        // A layer in error will never load; don't wait on it.
+                        .every((l) => {
+                            const root = rootLayer(l);
+                            const st = root && tracker.snapshot()[root.id];
+                            return l.isLoaded || (st && st.state === 'error');
+                        })
                 );
             },
             drawn: () => drawn.current,

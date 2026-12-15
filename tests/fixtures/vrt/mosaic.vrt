@@ -1,0 +1,49 @@
+<VRTDataset rasterXSize="256" rasterYSize="256">
+  <SRS>GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AXIS["Latitude",NORTH],AXIS["Longitude",EAST],AUTHORITY["EPSG","4326"]]</SRS>
+  <GeoTransform>10.0, 0.00390625, 0, 46.0, 0, -0.00390625</GeoTransform>
+  <VRTRasterBand dataType="Byte" band="1">
+    <ColorInterp>Red</ColorInterp>
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">../cog/mosaic_west.tif</SourceFilename>
+      <SourceBand>1</SourceBand>
+      <SrcRect xOff="0" yOff="0" xSize="128" ySize="256" />
+      <DstRect xOff="0" yOff="0" xSize="128" ySize="256" />
+    </SimpleSource>
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">../cog/mosaic_east.tif</SourceFilename>
+      <SourceBand>1</SourceBand>
+      <SrcRect xOff="0" yOff="0" xSize="128" ySize="256" />
+      <DstRect xOff="128" yOff="0" xSize="128" ySize="256" />
+    </SimpleSource>
+  </VRTRasterBand>
+  <VRTRasterBand dataType="Byte" band="2">
+    <ColorInterp>Green</ColorInterp>
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">../cog/mosaic_west.tif</SourceFilename>
+      <SourceBand>2</SourceBand>
+      <SrcRect xOff="0" yOff="0" xSize="128" ySize="256" />
+      <DstRect xOff="0" yOff="0" xSize="128" ySize="256" />
+    </SimpleSource>
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">../cog/mosaic_east.tif</SourceFilename>
+      <SourceBand>2</SourceBand>
+      <SrcRect xOff="0" yOff="0" xSize="128" ySize="256" />
+      <DstRect xOff="128" yOff="0" xSize="128" ySize="256" />
+    </SimpleSource>
+  </VRTRasterBand>
+  <VRTRasterBand dataType="Byte" band="3">
+    <ColorInterp>Blue</ColorInterp>
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">../cog/mosaic_west.tif</SourceFilename>
+      <SourceBand>3</SourceBand>
+      <SrcRect xOff="0" yOff="0" xSize="128" ySize="256" />
+      <DstRect xOff="0" yOff="0" xSize="128" ySize="256" />
+    </SimpleSource>
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">../cog/mosaic_east.tif</SourceFilename>
+      <SourceBand>3</SourceBand>
+      <SrcRect xOff="0" yOff="0" xSize="128" ySize="256" />
+      <DstRect xOff="128" yOff="0" xSize="128" ySize="256" />
+    </SimpleSource>
+  </VRTRasterBand>
+</VRTDataset>

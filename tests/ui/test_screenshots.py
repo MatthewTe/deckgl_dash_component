@@ -80,6 +80,15 @@ SCENES = {
             ],
         )
     ],
+    # STAC by URL, styled, with an extent (items overlapping it draw in full).
+    "mosaic_stac": [
+        MosaicLayer(
+            id="l",
+            stac_url="/fixtures/stac/page1.json",
+            style=RasterStyle(rescale=(0, 255), colormap="viridis"),
+            extent=(10.0, 45.0, 10.75, 46.0),
+        )
+    ],
     "geojson": [GeoJsonLayer(id="l", url="/fixtures/vector/polygons.geojson")],
     "mvt": [MvtLayer(id="l", url="/fixtures/mvt/{z}/{x}/{y}.pbf", max_zoom=8)],
     "scatter": [ScatterLayer(id="l", data=POINTS, radius_pixels=10, stroked=True)],

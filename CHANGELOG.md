@@ -7,6 +7,25 @@ All notable changes to the Python-facing API (component props, builders, `layer_
 
 ## [Unreleased]
 
+### Added
+- `MosaicLayer(stac_url=..., stac_asset=..., stac_max_items=...)`: the browser loads the
+  items from a STAC ItemCollection URL and follows `next` links.
+- `MosaicLayer(vrt_url=...)`: items from a GDAL VRT mosaic.
+- `MosaicLayer` options `extent`, `min_zoom`, `max_zoom`, `max_cache_size`, `concurrency`,
+  `zoom_to_source`.
+
+### Changed
+- `MosaicLayer` `items` is optional; exactly one of `items`, `stac_url` or `vrt_url` is
+  required.
+
+### Fixed
+- Mosaic items without an `id` are keyed by URL rather than position, so replacing the item
+  list can't reuse another item's opened COG.
+
+### Dependencies
+- `@developmentseed/geotiff` 0.10.0 is now a direct dependency (it was already installed
+  through deck.gl-geotiff).
+
 ## [0.1.0]
 
 ### Added

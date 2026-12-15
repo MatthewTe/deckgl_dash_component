@@ -84,6 +84,72 @@ def test_mosaic_items_validated():
     assert layer["items"] == [{"url": "a.tif", "bbox": [0.0, 0.0, 1.0, 1.0]}]
 
 
+@pytest.mark.parametrize(
+    "sources",
+    [
+        {},
+        {"items": [{"url": "a.tif", "bbox": [0, 0, 1, 1]}], "stac_url": "/s.json"},
+        {"stac_url": "/s.json", "vrt_url": "/m.vrt"},
+    ],
+)
+def test_mosaic_requires_exactly_one_source(sources):
+    with pytest.raises(ValueError, match="exactly one"):
+        MosaicLayer(id="m", **sources)
+
+
+def test_mosaic_stac_and_options_are_camel_case():
+    layer = MosaicLayer(
+        id="m",
+        stac_url="/search?collections=s2",
+        stac_asset="red",
+        stac_max_items=50,
+        extent=(10, 45, 11, 46),
+        min_zoom=3,
+        max_zoom=14,
+        max_cache_size=20,
+        concurrency=4,
+        zoom_to_source=True,
+    )
+    assert layer == {
+        "type": "mosaic",
+        "id": "m",
+        "stacUrl": "/search?collections=s2",
+        "stacAsset": "red",
+        "stacMaxItems": 50,
+        "extent": [10.0, 45.0, 11.0, 46.0],
+        "minZoom": 3,
+        "maxZoom": 14,
+        "maxCacheSize": 20,
+        "concurrency": 4,
+        "zoomToSource": True,
+    }
+    assert MosaicLayer(id="v", vrt_url="/m.vrt") == {
+        "type": "mosaic",
+        "id": "v",
+        "vrtUrl": "/m.vrt",
+    }
+
+
+@pytest.mark.parametrize(
+    "kwargs, match",
+    [
+        ({"extent": (0, 0, 1)}, "extent"),
+        ({"extent": "0,0,1,1"}, "extent"),
+        ({"concurrency": 0}, "concurrency"),
+        ({"concurrency": True}, "concurrency"),
+        ({"stac_max_items": 2.5}, "stac_max_items"),
+    ],
+)
+def test_mosaic_option_validation(kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        MosaicLayer(id="m", stac_url="/s.json", **kwargs)
+
+
+def test_mosaic_stac_options_need_stac_url():
+    with pytest.raises(ValueError, match="need stac_url"):
+        MosaicLayer(id="m", vrt_url="/m.vrt", stac_asset="visual")
+
+
 def test_geojson_accepts_geo_interface():
     class Geo:
         __geo_interface__ = {"type": "FeatureCollection", "features": []}

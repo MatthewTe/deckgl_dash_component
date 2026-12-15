@@ -288,14 +288,52 @@ class MultiCogLayer(LayerSpec):
         )
 
 
-class MosaicLayer(LayerSpec):
-    """Many COGs drawn as one layer (e.g. STAC search results).
+def _check_positive_int(name: str, value: Any) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{name} must be a positive integer, got {value!r}")
+    return value
 
-    Only items whose bbox is in view are opened.
+
+def _check_bbox(name: str, value: Any) -> list[float] | None:
+    if value is None:
+        return None
+    if (
+        not isinstance(value, Sequence)
+        or isinstance(value, str)
+        or len(value) != 4
+        or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)
+    ):
+        raise ValueError(f"{name} must be [west, south, east, north], got {value!r}")
+    return [float(v) for v in value]
+
+
+class MosaicLayer(LayerSpec):
+    """Many COGs drawn as one layer, e.g. the results of a STAC search.
+
+    Give exactly one item source:
+
+    - ``items``: ``[{"url": ..., "bbox": [west, south, east, north], "id"?: ...}]``
+      sent with the layer. Fine for tens of items.
+    - ``stac_url``: a GET URL returning a STAC ItemCollection (a ``/search?...``
+      URL or a static ``items.json``). The browser fetches it, follows ``next``
+      links up to ``stac_max_items``, and draws each item's ``stac_asset``.
+    - ``vrt_url``: a GDAL VRT mosaic (``gdalbuildvrt``); the browser reads the
+      source files and their footprints from it.
+
+    Only items whose bbox is in view (and overlaps ``extent``, if given) are
+    opened.
 
     Args:
-        items: ``[{"url": ..., "bbox": [west, south, east, north], "id"?: ...}]``.
         style: ``RasterStyle`` applied to every item.
+        extent: ``[west, south, east, north]``; items outside it are never loaded.
+        min_zoom, max_zoom: zoom range in which items are loaded.
+        max_cache_size: how many opened item sources to keep.
+        max_requests: cap on item opens in flight.
+        concurrency: HTTP requests per origin for this layer (default: 6,
+            shared by all layers).
+        zoom_to_source: fly to the items' combined bounds once they are known.
     """
 
     type = "mosaic"
@@ -304,23 +342,61 @@ class MosaicLayer(LayerSpec):
         self,
         *,
         id: str,
-        items: Sequence[Mapping[str, Any]],
+        items: Sequence[Mapping[str, Any]] | None = None,
+        stac_url: str | None = None,
+        stac_asset: str | None = None,
+        stac_max_items: int | None = None,
+        vrt_url: str | None = None,
         style: Mapping[str, Any] | None = None,
+        extent: Sequence[float] | None = None,
+        min_zoom: float | None = None,
+        max_zoom: float | None = None,
+        max_cache_size: int | None = None,
         max_requests: int | None = None,
+        concurrency: int | None = None,
+        zoom_to_source: bool | None = None,
         **common: Any,
     ) -> None:
-        clean_items = []
-        for i, item in enumerate(items):
-            if not isinstance(item.get("url"), str):
-                raise ValueError(f"mosaic item {i} requires a url")
-            bbox = item.get("bbox")
-            if not isinstance(bbox, Sequence) or len(bbox) != 4:
-                raise ValueError(f"mosaic item {i} requires bbox [west, south, east, north]")
-            clean_items.append({**item, "bbox": [float(v) for v in bbox]})
-        if not clean_items:
-            raise ValueError("MosaicLayer requires at least one item")
+        given = [
+            n
+            for n, v in (("items", items), ("stac_url", stac_url), ("vrt_url", vrt_url))
+            if v is not None
+        ]
+        if len(given) != 1:
+            raise ValueError("MosaicLayer requires exactly one of items, stac_url or vrt_url")
+        clean_items = None
+        if items is not None:
+            clean_items = []
+            for i, item in enumerate(items):
+                if not isinstance(item.get("url"), str):
+                    raise ValueError(f"mosaic item {i} requires a url")
+                bbox = _check_bbox(f"mosaic item {i} bbox", item.get("bbox"))
+                if bbox is None:
+                    raise ValueError(f"mosaic item {i} requires bbox [west, south, east, north]")
+                clean_items.append({**item, "bbox": bbox})
+            if not clean_items:
+                raise ValueError("MosaicLayer requires at least one item")
+        for name, value in (("stac_url", stac_url), ("vrt_url", vrt_url)):
+            if value is not None and (not isinstance(value, str) or not value):
+                raise ValueError(f"{name} must be a non-empty string")
+        if (stac_asset is not None or stac_max_items is not None) and stac_url is None:
+            raise ValueError("stac_asset and stac_max_items need stac_url")
         super().__init__(
-            id=id, items=clean_items, style=_style(style), max_requests=max_requests, **common
+            id=id,
+            items=clean_items,
+            stac_url=stac_url,
+            stac_asset=stac_asset,
+            stac_max_items=_check_positive_int("stac_max_items", stac_max_items),
+            vrt_url=vrt_url,
+            style=_style(style),
+            extent=_check_bbox("extent", extent),
+            min_zoom=min_zoom,
+            max_zoom=max_zoom,
+            max_cache_size=_check_positive_int("max_cache_size", max_cache_size),
+            max_requests=_check_positive_int("max_requests", max_requests),
+            concurrency=_check_positive_int("concurrency", concurrency),
+            zoom_to_source=zoom_to_source,
+            **common,
         )
 
 

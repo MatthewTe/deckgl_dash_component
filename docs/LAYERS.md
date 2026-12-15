@@ -18,7 +18,7 @@ loaded data.
 |---|---|---|
 | `cog` | `CogLayer` | `url`, `style.band`/`style.bands` |
 | `multi-cog` | `MultiCogLayer` | `urls` |
-| `mosaic` | `MosaicLayer` | `items`, `style.band`/`style.bands` |
+| `mosaic` | `MosaicLayer` | `items` / `stacUrl` / `vrtUrl`, `concurrency`, `style.band`/`style.bands` |
 | `geojson` | `GeoJsonLayer` | `url` / `data` |
 | `mvt` | `MvtLayer` | `url` |
 | `scatter` | `ScatterLayer` | `url` / `data` |
@@ -76,12 +76,49 @@ MultiCogLayer(
 
 ## `mosaic`: many COGs as one layer
 
+Give the items in exactly one of three ways:
+
 ```python
-MosaicLayer(id="stac", items=[{"url": ".../a.tif", "bbox": [w, s, e, n]}, ...])
+# Inline: fine for tens of items.
+MosaicLayer(id="tiles", items=[{"url": ".../a.tif", "bbox": [w, s, e, n]}, ...])
+
+# STAC: the browser fetches the ItemCollection, so the item list never passes through Dash.
+MosaicLayer(
+    id="s2",
+    stac_url="https://earth-search.aws.element84.com/v1/search"
+             "?collections=sentinel-2-l2a&bbox=33,16,34,17&limit=50",
+    stac_asset="visual",          # which asset of each item to draw (default "visual")
+    zoom_to_source=True,
+)
+
+# GDAL VRT mosaic (gdalbuildvrt): source files and footprints read from the VRT.
+MosaicLayer(id="ortho", vrt_url="https://example.com/ortho/mosaic.vrt")
 ```
 
-Only items whose `bbox` intersects the view are opened. An optional `style` applies to every
-item. Good for STAC search results: send item URLs and bboxes, not data.
+Only items whose bbox intersects the view are opened. An optional `style` applies to every
+item.
+
+| Option | |
+|---|---|
+| `items` | `[{url, bbox: [w, s, e, n], id?}]`. `id` defaults to the URL. |
+| `stac_url` | GET URL returning a STAC ItemCollection: a `/search?...` URL or a static `items.json`. Relative asset hrefs resolve against the page URL. `rel: "next"` GET links are followed. |
+| `stac_asset` | Asset key to draw (default `"visual"`). Items without it, or without a bbox, are skipped, with one console warning. |
+| `stac_max_items` | Stop following pages after this many items (default 500). |
+| `vrt_url` | GDAL VRT. Each source file is drawn with its own georeferencing, placed by its `DstRect`. `SrcRect`, scaling, warped VRTs and derived bands are not supported. |
+| `extent` | `[w, s, e, n]`. Only items overlapping it are loaded. Overlapping items draw in full and are not clipped. |
+| `min_zoom`, `max_zoom` | Zoom range in which items are loaded. |
+| `max_cache_size` | Number of opened item sources to keep. |
+| `max_requests` | Cap on item opens in flight. Items that leave the view are aborted. |
+| `concurrency` | HTTP requests per origin for this layer. The default is 6, shared by all layers. |
+| `zoom_to_source` | Fly to the items' combined bounds once they are known. |
+
+Source fields (changing them reloads): the item source (`items` / `stac_url` + `stac_asset` +
+`stac_max_items` / `vrt_url`), `concurrency`, `style.band`/`style.bands`. Everything else,
+`extent` and the zoom limits included, applies without refetching the item list.
+
+STAC limits: POST searches (CQL2 bodies) and per-request auth headers are not supported, and
+the STAC API must allow CORS. A failed item list (HTTP error, bad JSON or VRT) puts the layer in
+`error` with the message. A failed item counts in `tileErrors`.
 
 ## `geojson`
 

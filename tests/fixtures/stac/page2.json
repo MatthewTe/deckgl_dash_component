@@ -1,0 +1,102 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "stac_version": "1.0.0",
+   "id": "east",
+   "bbox": [
+    10.5,
+    45.0,
+    11.0,
+    46.0
+   ],
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       10.5,
+       45.0
+      ],
+      [
+       11.0,
+       45.0
+      ],
+      [
+       11.0,
+       46.0
+      ],
+      [
+       10.5,
+       46.0
+      ],
+      [
+       10.5,
+       45.0
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "datetime": "2026-01-01T00:00:00Z"
+   },
+   "assets": {
+    "visual": {
+     "href": "../cog/mosaic_east.tif",
+     "type": "image/tiff"
+    }
+   },
+   "links": []
+  },
+  {
+   "type": "Feature",
+   "stac_version": "1.0.0",
+   "id": "other",
+   "bbox": [
+    10.0,
+    45.0,
+    10.5,
+    46.0
+   ],
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       10.0,
+       45.0
+      ],
+      [
+       10.5,
+       45.0
+      ],
+      [
+       10.5,
+       46.0
+      ],
+      [
+       10.0,
+       46.0
+      ],
+      [
+       10.0,
+       45.0
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "datetime": "2026-01-01T00:00:00Z"
+   },
+   "assets": {
+    "thumbnail": {
+     "href": "../cog/mosaic_west.tif",
+     "type": "image/tiff"
+    }
+   },
+   "links": []
+  }
+ ],
+ "links": []
+}

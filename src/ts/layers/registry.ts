@@ -1,10 +1,8 @@
 /**
  * The closed set of layer types the component supports.
  *
- * Each type is one module exporting a `LayerType` (see ../types.ts). To add a
- * type: write the module, register it here, add a Python builder in
- * dash_deckgl_map/builders.py, document it in docs/LAYERS.md, and add a UI
- * test in tests/ui/. The component itself does not change.
+ * Each type is one module exporting a `LayerType` (see ../types.ts). To add
+ * one, follow .claude/skills/new-layer-type/SKILL.md.
  */
 import type {LayerType} from '../types';
 import {cog} from './cog';
