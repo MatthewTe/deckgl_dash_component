@@ -10,7 +10,7 @@ PLAYWRIGHT_VERSION := 1.66.0
 IMAGE := mcr.microsoft.com/playwright/python:v$(PLAYWRIGHT_VERSION)-noble
 UV_VERSION := 0.9.22
 
-# Runs the UI suite inside the pinned Playwright image as the current user,
+# Runs pytest (args in $(2)) inside the pinned Playwright image as the current user,
 # with the repo mounted. The JS bundle must be built on the host first.
 DOCKER_RUN = docker run --rm --ipc=host \
 	--user $$(id -u):$$(id -g) \
@@ -19,7 +19,7 @@ DOCKER_RUN = docker run --rm --ipc=host \
 	-e DECKMAP_SCREENSHOTS=1 $(1) \
 	$(IMAGE) bash -c "pip install --quiet --user uv==$(UV_VERSION) \
 		&& /tmp/.local/bin/uv sync --frozen --no-group fixtures --quiet \
-		&& /tmp/.local/bin/uv run --no-sync pytest tests/ui $(2)"
+		&& /tmp/.local/bin/uv run --no-sync pytest $(2)"
 
 .PHONY: install build build-js build-py test test-js test-py test-ui lint format \
 	test-ui-docker update-baselines fixtures colormaps clean
@@ -60,7 +60,7 @@ format:
 	uv run ruff check --fix .
 
 test-ui-docker: build
-	$(call DOCKER_RUN,,-q)
+	$(call DOCKER_RUN,,tests/ui -q)
 
 update-baselines: build
 	$(call DOCKER_RUN,-e DECKMAP_UPDATE_BASELINES=1,tests/ui/test_screenshots.py -q)
