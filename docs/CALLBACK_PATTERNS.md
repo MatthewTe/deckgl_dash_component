@@ -149,3 +149,55 @@ The live camera stays in the browser, so dragging never waits for Python. When t
 reports `viewState`, Dash writes it back into the prop; the component recognizes that echo
 and ignores it. `fitBounds` resets itself to `None` after it is applied, so the same bounds
 can be sent again.
+
+## 5. Serving Arrow from the Dash app (e.g. PostGIS)
+
+GeoArrow layers fetch their `url` directly, so the data never passes through a callback. The
+URL can be a Flask route on the Dash server that queries a database per request:
+
+```python
+import flask
+import pyarrow as pa
+from dash_deckgl_map import GeoArrowPathLayer, layer_ops
+
+@app.server.route("/api/roads")
+def roads():
+    bbox = [float(v) for v in flask.request.args["bbox"].split(",")]
+    with pool.connection() as conn:  # psycopg / SQLAlchemy connection
+        rows = conn.execute(
+            "SELECT name, class, ST_AsBinary(geom) AS geom FROM roads "
+            "WHERE geom && ST_MakeEnvelope(%s, %s, %s, %s, 4326)",
+            bbox,
+        ).fetchall()
+    table = pa.table({
+        "name": [r[0] for r in rows],
+        "class": [r[1] for r in rows],
+        "geom": pa.array([bytes(r[2]) for r in rows], pa.binary()),  # WKB
+    })
+    sink = pa.BufferOutputStream()
+    with pa.ipc.new_stream(sink, table.schema) as writer:  # uncompressed IPC
+        writer.write_table(table, max_chunksize=50_000)
+    return flask.Response(sink.getvalue().to_pybytes(),
+                          mimetype="application/vnd.apache.arrow.stream")
+
+@callback(Output("map", "layers"), Input("region", "value"))
+def show(bbox):
+    # The response carries only the URL; the browser fetches the Arrow.
+    return layer_ops.add(GeoArrowPathLayer(id="roads", url=f"/api/roads?bbox={bbox}"))
+```
+
+- **WKB or native.** A binary `geom` column is decoded as WKB in the browser (see the
+  [WKB note](LAYERS.md#geoarrow-layers-large-vector-data-on-the-gpu)). For large results,
+  send native GeoArrow instead and skip the browser decode:
+  `geopandas.read_postgis(sql, conn).to_arrow(geometry_encoding="geoarrow")` gives a table
+  whose geometry column carries the GeoArrow extension type.
+- **Coordinates must be lon/lat.** Use `ST_Transform(geom, 4326)` in the query if the table
+  is stored in another CRS.
+- **Reloading.** The query string is part of the source, so a new URL loads new data and the
+  same URL keeps the loaded data. Add a version parameter (`&v=...`) to force a reload.
+- **Caching.** Set `Cache-Control` / `ETag` on the response when results are stable, and use
+  `Content-Encoding: gzip` (e.g. flask-compress) rather than IPC compression.
+- **Several workers.** Each request queries the database itself, so this works unchanged with
+  `gunicorn -w N` (unlike `DataServer`'s per-process memory).
+- **Authorization.** The route is a normal Flask route: check the user's session there. The
+  layer's URL is visible in the page.

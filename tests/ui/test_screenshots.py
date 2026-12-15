@@ -22,6 +22,10 @@ from pixelmatch.contrib.PIL import pixelmatch
 
 from dash_deckgl_map import (
     CogLayer,
+    GeoArrowPathLayer,
+    GeoArrowPolygonLayer,
+    GeoArrowScatterLayer,
+    GeoArrowSolidPolygonLayer,
     GeoJsonLayer,
     MosaicLayer,
     MultiCogLayer,
@@ -50,6 +54,7 @@ pytestmark = [
 BASEMAP = {"basemap": "/tiles/basemap/{z}/{x}/{y}.png", "basemapAttribution": "Test tiles"}
 POINTS = {"lon": [10.25, 10.5, 10.75], "lat": [45.25, 45.5, 45.75], "name": ["a", "b", "c"]}
 
+GA = "/fixtures/geoarrow/"
 SCENES = {
     "cog_rgb": [CogLayer(id="l", url="/fixtures/cog/rgb.tif")],
     "cog_styled": [
@@ -92,6 +97,20 @@ SCENES = {
     "geojson": [GeoJsonLayer(id="l", url="/fixtures/vector/polygons.geojson")],
     "mvt": [MvtLayer(id="l", url="/fixtures/mvt/{z}/{x}/{y}.pbf", max_zoom=8)],
     "scatter": [ScatterLayer(id="l", data=POINTS, radius_pixels=10, stroked=True)],
+    "geoarrow_scatter": [
+        GeoArrowScatterLayer(
+            id="l", url=GA + "points.arrow", fill_color="color", radius="radius", stroked=True
+        )
+    ],
+    "geoarrow_path": [GeoArrowPathLayer(id="l", url=GA + "lines.arrow", color="color", width=6)],
+    "geoarrow_polygon": [
+        GeoArrowPolygonLayer(
+            id="l", url=GA + "polygons_wkb.parquet", fill_color="color", line_width=3
+        )
+    ],
+    "geoarrow_solid_polygon": [
+        GeoArrowSolidPolygonLayer(id="l", url=GA + "polygons.arrow", fill_color=[0, 160, 80])
+    ],
     "xyz_raster": [XyzRasterLayer(id="l", url="/tiles/xyz/{z}/{x}/{y}.png", opacity=0.5)],
 }
 

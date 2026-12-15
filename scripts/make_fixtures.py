@@ -6,8 +6,8 @@ can fit the camera to FIXTURE_BOUNDS and sample known screen positions.
 
     uv run python scripts/make_fixtures.py
 
-Requires the dev dependency group (rasterio, numpy, pillow,
-mapbox-vector-tile). Only EPSG codes deck.gl-raster resolves offline (4326,
+Requires the dev and fixtures dependency groups (rasterio, numpy, pillow,
+mapbox-vector-tile, pyarrow, shapely). Only EPSG codes deck.gl-raster resolves offline (4326,
 3857, UTM) are used, so the UI tests never touch the network.
 """
 
@@ -19,8 +19,11 @@ from pathlib import Path
 
 import mapbox_vector_tile
 import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
 import rasterio
 import rasterio.crs
+import shapely
 from PIL import Image
 from rasterio.transform import from_bounds
 
@@ -169,6 +172,166 @@ def mosaic_catalogs() -> None:
     (OUT / "vrt" / "mosaic.vrt").write_text(vrt)
 
 
+# --- GeoArrow -----------------------------------------------------------------
+# Interleaved coordinates (FixedSizeList[2]) in .arrow files: the fast path.
+COORD = pa.list_(pa.float64(), 2)
+GEOARROW_TYPES = {
+    "point": COORD,
+    "multilinestring": pa.list_(pa.list_(COORD)),
+    "multipolygon": pa.list_(pa.list_(pa.list_(COORD))),
+}
+RGBA = pa.list_(pa.uint8(), 4)
+
+
+def geo_field(name: str, kind: str, type_=None) -> pa.Field:
+    meta = {
+        b"ARROW:extension:name": f"geoarrow.{kind}".encode(),
+        b"ARROW:extension:metadata": b"{}",
+    }
+    return pa.field(name, type_ or GEOARROW_TYPES[kind], metadata=meta)
+
+
+def ring(w, s, e, n, ccw=True):
+    pts = [[w, s], [e, s], [e, n], [w, n], [w, s]]
+    return pts if ccw else pts[::-1]
+
+
+# Points: west red, middle green, east blue, on lat 45.5.
+POINTS = [
+    ("west", 1, (10.25, 45.5), (255, 0, 0, 255), 10.0),
+    ("middle", 2, (10.5, 45.5), (0, 255, 0, 255), 20.0),
+    ("east", 3, (10.75, 45.5), (0, 0, 255, 255), 30.0),
+]
+# Lines: one red line at lat 45.25; a blue two-part MultiLineString at lat 45.75.
+LINES = [
+    ("south", [[[10.1, 45.25], [10.9, 45.25]]], (255, 0, 0, 255)),
+    ("north", [[[10.1, 45.75], [10.4, 45.75]], [[10.6, 45.75], [10.9, 45.75]]], (0, 0, 255, 255)),
+]
+# Polygons: west square with a hole (a Polygon); east MultiPolygon of two squares.
+POLYGONS = [
+    (
+        "west",
+        [[ring(10.1, 45.1, 10.45, 45.9), ring(10.2, 45.4, 10.35, 45.6, ccw=False)]],
+        (255, 0, 0, 255),
+    ),
+    ("east", [[ring(10.55, 45.1, 10.9, 45.4)], [ring(10.55, 45.6, 10.9, 45.9)]], (0, 0, 255, 255)),
+]
+
+
+def write_ipc(path: Path, batches: list[pa.RecordBatch], stream=False, compression=None):
+    opts = pa.ipc.IpcWriteOptions(compression=compression)
+    with pa.OSFile(str(path), "wb") as sink:
+        new = pa.ipc.new_stream if stream else pa.ipc.new_file
+        with new(sink, batches[0].schema, options=opts) as writer:
+            for b in batches:
+                writer.write_batch(b)
+
+
+def geoarrow() -> None:
+    out = OUT / "geoarrow"
+    out.mkdir(parents=True, exist_ok=True)
+    pt_schema = pa.schema(
+        [
+            pa.field("name", pa.string()),
+            pa.field("id", pa.int64()),
+            pa.field("color", RGBA),
+            pa.field("radius", pa.float32()),
+            geo_field("geometry", "point"),
+        ]
+    )
+    points = pa.RecordBatch.from_pylist(
+        [
+            {"name": n, "id": i, "color": list(c), "radius": r, "geometry": list(xy)}
+            for n, i, xy, c, r in POINTS
+        ],
+        schema=pt_schema,
+    )
+    write_ipc(out / "points.arrow", [points])
+    write_ipc(out / "points_compressed.arrow", [points], compression="lz4")
+    # A stream of three one-point batches along lon 10.5.
+    batches = [
+        pa.RecordBatch.from_pylist(
+            [
+                {
+                    "name": f"b{k}",
+                    "id": k,
+                    "color": [255, 0, 255, 255],
+                    "radius": 12.0,
+                    "geometry": [10.5, lat],
+                }
+            ],
+            schema=pt_schema,
+        )
+        for k, lat in enumerate((45.25, 45.5, 45.75))
+    ]
+    write_ipc(out / "points_batches.arrow", batches, stream=True)
+
+    lines = pa.RecordBatch.from_pylist(
+        [{"name": n, "color": list(c), "geometry": g} for n, g, c in LINES],
+        schema=pa.schema(
+            [
+                pa.field("name", pa.string()),
+                pa.field("color", RGBA),
+                geo_field("geometry", "multilinestring"),
+            ]
+        ),
+    )
+    write_ipc(out / "lines.arrow", [lines])
+
+    polys = pa.RecordBatch.from_pylist(
+        [{"name": n, "color": list(c), "geometry": g} for n, g, c in POLYGONS],
+        schema=pa.schema(
+            [
+                pa.field("name", pa.string()),
+                pa.field("color", RGBA),
+                geo_field("geometry", "multipolygon"),
+            ]
+        ),
+    )
+    write_ipc(out / "polygons.arrow", [polys])
+
+    # GeoParquet 1.0 with WKB: west as a Polygon, east as a MultiPolygon.
+    shapes = [
+        shapely.Polygon(POLYGONS[0][1][0][0], holes=POLYGONS[0][1][0][1:]),
+        shapely.MultiPolygon([shapely.Polygon(p[0]) for p in POLYGONS[1][1]]),
+    ]
+    wkb_table = pa.table(
+        {
+            "name": [p[0] for p in POLYGONS],
+            "color": pa.array([list(p[2]) for p in POLYGONS], type=RGBA),
+            "geometry": pa.array(shapely.to_wkb(shapes, flavor="iso"), type=pa.binary()),
+        }
+    )
+    geo = {
+        "version": "1.0.0",
+        "primary_column": "geometry",
+        "columns": {"geometry": {"encoding": "WKB", "geometry_types": ["Polygon", "MultiPolygon"]}},
+    }
+    wkb_table = wkb_table.replace_schema_metadata({b"geo": json.dumps(geo).encode()})
+    pq.write_table(wkb_table, out / "polygons_wkb.parquet")
+
+    # GeoParquet 1.1 native encoding: separated (struct x/y) coordinates.
+    xy = pa.struct([("x", pa.float64()), ("y", pa.float64())])
+    mp_sep = pa.list_(pa.list_(pa.list_(xy)))
+    native_geom = [
+        [[[{"x": x, "y": y} for x, y in r] for r in poly] for poly in g] for _, g, _ in POLYGONS
+    ]
+    native = pa.table(
+        {
+            "name": [p[0] for p in POLYGONS],
+            "color": pa.array([list(p[2]) for p in POLYGONS], type=RGBA),
+            "geometry": pa.array(native_geom, type=mp_sep),
+        }
+    )
+    geo = {
+        "version": "1.1.0",
+        "primary_column": "geometry",
+        "columns": {"geometry": {"encoding": "multipolygon", "geometry_types": ["MultiPolygon"]}},
+    }
+    native = native.replace_schema_metadata({b"geo": json.dumps(geo).encode()})
+    pq.write_table(native, out / "polygons_native.parquet")
+
+
 def box(w, s, e, n):
     return [[[w, s], [e, s], [e, n], [w, n], [w, s]]]
 
@@ -261,6 +424,7 @@ def main() -> None:
     rasters()
     vectors()
     mosaic_catalogs()
+    geoarrow()
     mvt_tiles()
     pngs()
     total = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())

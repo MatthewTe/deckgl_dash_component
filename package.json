@@ -16,6 +16,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@deck.gl/aggregation-layers": "9.4.2",
     "@deck.gl/core": "9.4.2",
     "@deck.gl/geo-layers": "9.4.2",
     "@deck.gl/layers": "9.4.2",
@@ -24,10 +25,15 @@
     "@developmentseed/deck.gl-geotiff": "0.10.0",
     "@developmentseed/deck.gl-raster": "0.10.0",
     "@developmentseed/geotiff": "0.10.0",
+    "@geoarrow/deck.gl-geoarrow": "0.4.2",
+    "@geoarrow/geoarrow-js": "0.3.3",
     "@luma.gl/core": "9.4.2",
     "@luma.gl/engine": "9.4.2",
     "@luma.gl/shadertools": "9.4.2",
-    "@luma.gl/webgl": "9.4.2"
+    "@luma.gl/webgl": "9.4.2",
+    "@math.gl/polygon": "4.1.1",
+    "apache-arrow": "21.2.0",
+    "parquet-wasm": "0.9.0"
   },
   "devDependencies": {
     "@babel/core": "7.28.5",

@@ -23,6 +23,10 @@ loaded data.
 | `mvt` | `MvtLayer` | `url` |
 | `scatter` | `ScatterLayer` | `url` / `data` |
 | `xyz-raster` | `XyzRasterLayer` | `url` |
+| `geoarrow-scatter` | `GeoArrowScatterLayer` | `url`, `format`, `geometryColumn` |
+| `geoarrow-path` | `GeoArrowPathLayer` | `url`, `format`, `geometryColumn` |
+| `geoarrow-polygon` | `GeoArrowPolygonLayer` | `url`, `format`, `geometryColumn` |
+| `geoarrow-solid-polygon` | `GeoArrowSolidPolygonLayer` | `url`, `format`, `geometryColumn` |
 
 ## Fields on every type
 
@@ -168,6 +172,90 @@ XyzRasterLayer(id="hillshade", url="https://tiles.example.com/hs/{z}/{x}/{y}.png
 
 PNG/JPEG/WebP tiles from a tile server. `tile_size` (256), `min_zoom`, `max_zoom`. Failed
 tiles are counted in `layerStatus[id].tileErrors` without failing the layer.
+
+## GeoArrow layers: large vector data on the GPU
+
+```python
+GeoArrowScatterLayer(id="sensors", url="/data/sensors.arrow", fill_color="color", radius=3)
+GeoArrowPathLayer(id="roads", url="/api/roads?bbox=10,45,11,46", color=[40, 40, 40], width=1)
+GeoArrowPolygonLayer(id="parcels", url="https://example.com/parcels.parquet", fill_color="color")
+GeoArrowSolidPolygonLayer(id="buildings", url="/data/buildings.parquet", extruded=True,
+                          elevation="height")
+```
+
+Built on [deck.gl-geoarrow](https://github.com/geoarrow/deck.gl-geoarrow). The browser fetches
+the URL and hands the Arrow columns to the GPU without building a JS object per feature, which
+makes these the layers for hundreds of thousands of features. Each type draws one geometry
+family:
+
+| Layer | Geometry |
+|---|---|
+| `GeoArrowScatterLayer` | Point, MultiPoint |
+| `GeoArrowPathLayer` | LineString, MultiLineString |
+| `GeoArrowPolygonLayer` | Polygon, MultiPolygon: fill and outline |
+| `GeoArrowSolidPolygonLayer` | Polygon, MultiPolygon: fill only, fastest; optional extrusion |
+
+**Data.** `url` returns one of:
+
+- **Arrow IPC**, file or stream format (`pa.ipc.new_file` / `new_stream`). Record batches
+  are drawn as they come; a multi-batch stream needs no concatenation. **Buffers must be
+  uncompressed**, because no IPC compression codecs are bundled. HTTP `Content-Encoding:
+  gzip`/`br` is fine.
+- **GeoParquet**, read in the browser by parquet-wasm. Its 5 MB `.wasm` (1.7 MB gzipped) is
+  downloaded only when the first Parquet layer loads, and pages using only Arrow never fetch
+  it. Any Parquet compression works.
+
+The format is detected from the content (`PAR1` magic). Force it with
+`format="arrow" | "parquet"`. The URL can be a static file, object storage (CORS required) or
+a route in the Dash app: see [Serving Arrow from the Dash app](CALLBACK_PATTERNS.md#5-serving-arrow-from-the-dash-app-eg-postgis).
+
+**Geometry column.** `geometry_column=` picks it. Otherwise it is detected in this order:
+
+1. a field with a `geoarrow.*` (or `geoarrow.wkb` / `ogc.wkb`) extension type;
+2. GeoParquet `geo` metadata `primary_column`;
+3. a binary column named `geometry`, `geom`, `wkb_geometry` or `the_geom`.
+
+Coordinates must be lon/lat (EPSG:4326). There is no reprojection.
+
+**Encodings.** Native GeoArrow is the fast path: interleaved (`FixedSizeList[2]`) or separated
+(struct `x`/`y`, as GeoParquet 1.1 native encoding writes) coordinates, e.g.
+`gdf.to_arrow(geometry_encoding="geoarrow")`, `to_parquet(geometry_encoding="geoarrow")` or
+`ogr2ogr -lco GEOMETRY_ENCODING=GEOARROW`.
+
+> **WKB is decoded in the browser.** WKB geometry (GeoParquet's default, PostGIS
+> `ST_AsBinary`, geopandas `to_parquet()` defaults) is converted to GeoArrow by a small
+> TypeScript decoder when the data loads. Things to be aware of:
+> - It runs **on the main thread, once per load**, with cost proportional to the vertex count:
+>   about 25 ms per million vertices on a desktop CPU, slower on low-end devices. Very large
+>   WKB datasets briefly block interaction while loading, so serve native GeoArrow for those.
+> - **2D only.** Z and M values (ISO or EWKB) are dropped. An EWKB SRID is ignored, not
+>   used for reprojection.
+> - Point, LineString, Polygon and their Multi* types only. **GeometryCollection, curves and
+>   TIN put the layer in `error`.** If any row is a Multi* type, all rows are promoted to it.
+> - Null and empty geometries are drawn as nothing; the row still exists for picking indices.
+> - The geometry type must match the layer: polygons in a `GeoArrowScatterLayer` is an error.
+
+**Accessors.** Every color and size option takes a **constant** or the **name of an Arrow
+column**. The column is passed to the GPU as-is:
+
+| Option | Constant | Column type |
+|---|---|---|
+| `fill_color`, `line_color`, `color` | `[r, g, b(, a)]` 0-255 | `FixedSizeList<uint8>[3 or 4]` (`pa.list_(pa.uint8(), 4)`) |
+| `radius`, `line_width`, `width` (pixels), `elevation` (meters) | number | any float or int column (ints are converted to float64 on the CPU) |
+
+Compute colors in Python, e.g. with `colormap_stops` or matplotlib, and send them as a column.
+Switching an accessor between constants and columns, or between columns, redraws without
+refetching or re-decoding. A missing or wrongly typed column puts the layer in `error`.
+
+Other options: `filled`, `stroked` (scatter, polygon), `extruded` (polygons), `wireframe`
+(solid polygon), `auto_highlight`, `highlight_color`.
+
+**Picking.** Clicks report the row's non-geometry columns as `properties`, and `index` is the
+row number across all batches. Int64 values arrive as numbers when they are safe integers,
+otherwise as strings. Timestamps arrive as ISO strings, and binary columns are dropped.
+
+**Polygons** are triangulated by earcut in a Web Worker, served by Dash from the package (no
+CDN). If workers are unavailable, triangulation falls back to the main thread.
 
 ## Raster style
 

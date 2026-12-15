@@ -34,6 +34,10 @@ __all__ = [
     "MvtLayer",
     "ScatterLayer",
     "XyzRasterLayer",
+    "GeoArrowScatterLayer",
+    "GeoArrowPathLayer",
+    "GeoArrowPolygonLayer",
+    "GeoArrowSolidPolygonLayer",
     "camel",
 ]
 
@@ -612,6 +616,239 @@ class XyzRasterLayer(LayerSpec):
             max_requests=max_requests,
             **common,
         )
+
+
+# --- GeoArrow -------------------------------------------------------------------
+
+ColorOrColumn = Sequence[int] | str | None
+NumberOrColumn = float | str | None
+
+
+def _color_or_column(name: str, value: Any) -> list[int] | str | None:
+    if isinstance(value, str):
+        if not value:
+            raise ValueError(f"{name} column name must be non-empty")
+        return value
+    return _check_color(name, value)
+
+
+def _number_or_column(name: str, value: Any) -> float | str | None:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        if not value:
+            raise ValueError(f"{name} column name must be non-empty")
+        return value
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        raise ValueError(f"{name} must be a non-negative number or a column name, got {value!r}")
+    return value
+
+
+class _GeoArrowLayer(LayerSpec):
+    """Shared fields of the GeoArrow layers (see their docstrings)."""
+
+    def __init__(
+        self,
+        *,
+        id: str,
+        url: str,
+        format: str | None = None,
+        geometry_column: str | None = None,
+        auto_highlight: bool | None = None,
+        highlight_color: Sequence[int] | None = None,
+        **fields: Any,
+    ) -> None:
+        if not isinstance(url, str) or not url:
+            raise ValueError(f"{type(self).__name__} requires a non-empty url")
+        if format is not None and format not in ("auto", "arrow", "parquet"):
+            raise ValueError(f'format must be "auto", "arrow" or "parquet", got {format!r}')
+        if geometry_column is not None and (
+            not isinstance(geometry_column, str) or not geometry_column
+        ):
+            raise ValueError("geometry_column must be a non-empty string")
+        super().__init__(
+            id=id,
+            url=url,
+            format=format,
+            geometry_column=geometry_column,
+            auto_highlight=auto_highlight,
+            highlight_color=_check_color("highlight_color", highlight_color),
+            **fields,
+        )
+
+
+_GEOARROW_DOC = """
+    Data comes from ``url``, fetched by the browser: Arrow IPC (file or stream
+    format, uncompressed) or GeoParquet, detected from the content (or set
+    ``format="arrow"`` / ``"parquet"``). The URL can be a static file or a
+    route in the Dash app (e.g. one that queries PostGIS and streams Arrow).
+    The geometry may be native GeoArrow or WKB; WKB is decoded in the browser
+    on load (see docs/LAYERS.md for its cost and limits).
+
+    Accessors (colors, sizes) take a constant or the name of an Arrow column:
+    colors need a ``FixedSizeList<uint8>[3 or 4]`` column, sizes a numeric one.
+    Changing them never refetches the data.
+
+    Common args:
+        url: Arrow IPC or GeoParquet URL.
+        format: ``"auto"`` (default), ``"arrow"`` or ``"parquet"``.
+        geometry_column: Geometry column; default: auto-detected (GeoArrow
+            extension type, GeoParquet metadata, or a binary ``geometry`` /
+            ``geom`` / ``wkb_geometry`` column, as WKB).
+        auto_highlight / highlight_color: GPU hover highlight (default on).
+"""
+
+
+class GeoArrowScatterLayer(_GeoArrowLayer):
+    """Points (Point / MultiPoint geometry) drawn from Arrow data.
+
+    Args:
+        fill_color, line_color: RGBA constant or color column.
+        radius: Radius in pixels, or a numeric column. Default 5.
+        line_width: Outline width in pixels, or a numeric column.
+        filled, stroked: Draw fill / outline (default fill only).
+    """
+
+    type = "geoarrow-scatter"
+
+    def __init__(
+        self,
+        *,
+        id: str,
+        url: str,
+        fill_color: ColorOrColumn = None,
+        line_color: ColorOrColumn = None,
+        radius: NumberOrColumn = None,
+        line_width: NumberOrColumn = None,
+        filled: bool | None = None,
+        stroked: bool | None = None,
+        **common: Any,
+    ) -> None:
+        super().__init__(
+            id=id,
+            url=url,
+            fill_color=_color_or_column("fill_color", fill_color),
+            line_color=_color_or_column("line_color", line_color),
+            radius=_number_or_column("radius", radius),
+            line_width=_number_or_column("line_width", line_width),
+            filled=filled,
+            stroked=stroked,
+            **common,
+        )
+
+
+class GeoArrowPathLayer(_GeoArrowLayer):
+    """Lines (LineString / MultiLineString geometry) drawn from Arrow data.
+
+    Args:
+        color: RGBA constant or color column.
+        width: Width in pixels, or a numeric column. Default 2.
+    """
+
+    type = "geoarrow-path"
+
+    def __init__(
+        self,
+        *,
+        id: str,
+        url: str,
+        color: ColorOrColumn = None,
+        width: NumberOrColumn = None,
+        **common: Any,
+    ) -> None:
+        super().__init__(
+            id=id,
+            url=url,
+            color=_color_or_column("color", color),
+            width=_number_or_column("width", width),
+            **common,
+        )
+
+
+class GeoArrowPolygonLayer(_GeoArrowLayer):
+    """Polygons (Polygon / MultiPolygon geometry) with fill and outline.
+
+    Args:
+        fill_color, line_color: RGBA constant or color column.
+        line_width: Outline width in pixels, or a numeric column.
+        filled, stroked: Draw fill / outline (default both).
+        extruded: Extrude to 3D using ``elevation``.
+        elevation: Height in meters, or a numeric column.
+    """
+
+    type = "geoarrow-polygon"
+
+    def __init__(
+        self,
+        *,
+        id: str,
+        url: str,
+        fill_color: ColorOrColumn = None,
+        line_color: ColorOrColumn = None,
+        line_width: NumberOrColumn = None,
+        filled: bool | None = None,
+        stroked: bool | None = None,
+        extruded: bool | None = None,
+        elevation: NumberOrColumn = None,
+        **common: Any,
+    ) -> None:
+        super().__init__(
+            id=id,
+            url=url,
+            fill_color=_color_or_column("fill_color", fill_color),
+            line_color=_color_or_column("line_color", line_color),
+            line_width=_number_or_column("line_width", line_width),
+            filled=filled,
+            stroked=stroked,
+            extruded=extruded,
+            elevation=_number_or_column("elevation", elevation),
+            **common,
+        )
+
+
+class GeoArrowSolidPolygonLayer(_GeoArrowLayer):
+    """Filled polygons only (no outline pass): the fastest polygon layer.
+
+    Args:
+        fill_color: RGBA constant or color column.
+        line_color: Wireframe color (with ``extruded`` and ``wireframe``).
+        extruded, wireframe: 3D extrusion and its wireframe.
+        elevation: Height in meters, or a numeric column.
+    """
+
+    type = "geoarrow-solid-polygon"
+
+    def __init__(
+        self,
+        *,
+        id: str,
+        url: str,
+        fill_color: ColorOrColumn = None,
+        line_color: ColorOrColumn = None,
+        extruded: bool | None = None,
+        wireframe: bool | None = None,
+        elevation: NumberOrColumn = None,
+        **common: Any,
+    ) -> None:
+        super().__init__(
+            id=id,
+            url=url,
+            fill_color=_color_or_column("fill_color", fill_color),
+            line_color=_color_or_column("line_color", line_color),
+            extruded=extruded,
+            wireframe=wireframe,
+            elevation=_number_or_column("elevation", elevation),
+            **common,
+        )
+
+
+for _cls in (
+    GeoArrowScatterLayer,
+    GeoArrowPathLayer,
+    GeoArrowPolygonLayer,
+    GeoArrowSolidPolygonLayer,
+):
+    _cls.__doc__ = (_cls.__doc__ or "").rstrip() + "\n" + _GEOARROW_DOC
 
 
 for _cls in (CogLayer, MultiCogLayer, MosaicLayer):

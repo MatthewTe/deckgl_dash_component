@@ -4,6 +4,10 @@ import pytest
 
 from dash_deckgl_map import (
     CogLayer,
+    GeoArrowPathLayer,
+    GeoArrowPolygonLayer,
+    GeoArrowScatterLayer,
+    GeoArrowSolidPolygonLayer,
     GeoJsonLayer,
     MosaicLayer,
     MultiCogLayer,
@@ -177,3 +181,69 @@ def test_scatter_columnar_validation():
         ScatterLayer(id="p", data={"lon": [1, 2], "lat": [3]})
     with pytest.raises(ValueError, match="'x'"):
         ScatterLayer(id="p", data={"lon": [1], "lat": [2]}, lon_field="x")
+
+
+def test_geoarrow_scatter_constants_and_columns():
+    layer = GeoArrowScatterLayer(
+        id="pts",
+        url="/data/points.arrow",
+        geometry_column="geom",
+        fill_color="color",
+        line_color=(0, 0, 0),
+        radius="radius",
+        line_width=2,
+        stroked=True,
+        auto_highlight=False,
+    )
+    assert layer == {
+        "type": "geoarrow-scatter",
+        "id": "pts",
+        "url": "/data/points.arrow",
+        "geometryColumn": "geom",
+        "fillColor": "color",
+        "lineColor": [0, 0, 0],
+        "radius": "radius",
+        "lineWidth": 2,
+        "stroked": True,
+        "autoHighlight": False,
+    }
+
+
+def test_geoarrow_types_and_options():
+    assert GeoArrowPathLayer(id="p", url="/l.parquet", format="parquet", color="c", width=3) == {
+        "type": "geoarrow-path",
+        "id": "p",
+        "url": "/l.parquet",
+        "format": "parquet",
+        "color": "c",
+        "width": 3,
+    }
+    poly = GeoArrowPolygonLayer(
+        id="g", url="/p.arrow", fill_color=[1, 2, 3, 4], extruded=True, elevation="height"
+    )
+    assert poly["type"] == "geoarrow-polygon"
+    assert poly["elevation"] == "height" and poly["fillColor"] == [1, 2, 3, 4]
+    solid = GeoArrowSolidPolygonLayer(id="s", url="/p.arrow", wireframe=True)
+    assert solid == {
+        "type": "geoarrow-solid-polygon",
+        "id": "s",
+        "url": "/p.arrow",
+        "wireframe": True,
+    }
+
+
+@pytest.mark.parametrize(
+    "kwargs, match",
+    [
+        ({"url": ""}, "url"),
+        ({"url": "/p.arrow", "format": "csv"}, "format"),
+        ({"url": "/p.arrow", "fill_color": [1, 2]}, "fill_color"),
+        ({"url": "/p.arrow", "fill_color": ""}, "fill_color"),
+        ({"url": "/p.arrow", "radius": -1}, "radius"),
+        ({"url": "/p.arrow", "radius": [1]}, "radius"),
+        ({"url": "/p.arrow", "geometry_column": ""}, "geometry_column"),
+    ],
+)
+def test_geoarrow_validation(kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        GeoArrowScatterLayer(id="pts", **kwargs)

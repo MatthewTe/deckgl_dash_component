@@ -23,6 +23,10 @@ except ImportError as _err:  # pragma: no cover - only without a build
 from . import layer_ops
 from .builders import (
     CogLayer,
+    GeoArrowPathLayer,
+    GeoArrowPolygonLayer,
+    GeoArrowScatterLayer,
+    GeoArrowSolidPolygonLayer,
     GeoJsonLayer,
     MosaicLayer,
     MultiCogLayer,
@@ -79,6 +83,10 @@ __all__ = [
     "COLORMAPS",
     "CogLayer",
     "DataServer",
+    "GeoArrowPathLayer",
+    "GeoArrowPolygonLayer",
+    "GeoArrowScatterLayer",
+    "GeoArrowSolidPolygonLayer",
     "GeoJsonLayer",
     "MosaicLayer",
     "MultiCogLayer",

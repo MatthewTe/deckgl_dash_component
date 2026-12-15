@@ -28,6 +28,9 @@ dev = [
     "ruff>=0.8",
     "pillow>=10",
     "pixelmatch>=0.3",
+    # GeoArrow UI tests build Arrow/WKB responses at runtime (and fixtures).
+    "pyarrow>=18",
+    "shapely>=2.0",
 ]
 # Only for regenerating committed fixtures (scripts/make_fixtures.py).
 fixtures = [

@@ -8,6 +8,14 @@ All notable changes to the Python-facing API (component props, builders, `layer_
 ## [Unreleased]
 
 ### Added
+- GeoArrow vector layers (deck.gl-geoarrow): `GeoArrowScatterLayer`, `GeoArrowPathLayer`,
+  `GeoArrowPolygonLayer`, `GeoArrowSolidPolygonLayer` (types `geoarrow-scatter`,
+  `geoarrow-path`, `geoarrow-polygon`, `geoarrow-solid-polygon`).
+  - Data from an Arrow IPC (file or stream) or GeoParquet URL, including routes in the Dash
+    app.
+  - Native GeoArrow or WKB geometry, with WKB decoded in the browser.
+  - Accessors take a constant or an Arrow column.
+  - Picks return row properties.
 - `MosaicLayer(stac_url=..., stac_asset=..., stac_max_items=...)`: the browser loads the
   items from a STAC ItemCollection URL and follows `next` links.
 - `MosaicLayer(vrt_url=...)`: items from a GDAL VRT mosaic.
@@ -23,6 +31,11 @@ All notable changes to the Python-facing API (component props, builders, `layer_
   list can't reuse another item's opened COG.
 
 ### Dependencies
+- `@geoarrow/deck.gl-geoarrow` 0.4.2, `@geoarrow/geoarrow-js` 0.3.3, `apache-arrow` 21.2.0,
+  `parquet-wasm` 0.9.0, `@deck.gl/aggregation-layers` 9.4.2 and `@math.gl/polygon` 4.1.1.
+  - The main bundle grows from 436 KB to 542 KB gzipped.
+  - `parquet_wasm_bg.wasm` (1.7 MB gzipped) is fetched only when a GeoParquet layer is used.
+- Dev dependencies: `pyarrow` and `shapely`, used by the GeoArrow tests.
 - `@developmentseed/geotiff` 0.10.0 is now a direct dependency (it was already installed
   through deck.gl-geotiff).
 

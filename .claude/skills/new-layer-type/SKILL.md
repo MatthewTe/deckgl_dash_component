@@ -16,6 +16,7 @@ and the nearest existing layer before writing anything:
 | A tiled source (XYZ template, `TileLayer`) | `xyzRaster.ts`, `mvt.ts` |
 | deck.gl-raster, GPU styling | `cog.ts`, `rasterStyle.ts` |
 | Item list loaded asynchronously, with side effects once per source | `mosaic.ts`, `mosaicItems.ts` |
+| Arrow / GeoArrow data, one sublayer per record batch, accessors from columns | `geoarrow/layerType.ts`, `geoarrow/arrowLayer.ts` |
 
 ## The source
 
